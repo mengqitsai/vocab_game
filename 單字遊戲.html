@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>宥寬背單字小遊戲</title>
+  <style>
+    :root { font-size: 16px; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; background:#f6f7fb; color:#111; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 16px; }
+    .top { display:flex; gap:10px; flex-wrap: wrap; align-items:center; justify-content: space-between; }
+    .card {
+      background: white; border-radius: 18px; padding: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.08);
+    }
+    h1 { font-size: 20px; margin: 0; }
+    .pill { padding: 8px 12px; border-radius: 999px; background:#eef2ff; display:inline-flex; gap:8px; align-items:center; }
+    select, button, input {
+      font-size: 16px; border-radius: 14px; border: 1px solid #d6d9e6; padding: 10px 12px; background:white;
+    }
+    button { cursor:pointer; border: 0; background:#2b59ff; color:white; padding: 10px 14px; }
+    button.secondary { background:#e9ecf6; color:#111; border:1px solid #d6d9e6; }
+    button.good { background:#10b981; }
+    button.bad { background:#ef4444; }
+    .row { display:flex; gap:10px; flex-wrap: wrap; align-items:center; }
+    .big { font-size: 44px; font-weight: 800; letter-spacing: .5px; }
+    .sub { font-size: 18px; opacity: .85; }
+    .hint { font-size: 14px; opacity:.75; line-height: 1.5; }
+    .center { text-align:center; }
+    .choices { display:grid; grid-template-columns: 1fr; gap:10px; margin-top: 14px; }
+    @media (min-width: 600px) { .choices { grid-template-columns: 1fr 1fr; } }
+    .choiceBtn { width: 100%; text-align:left; background:#f2f4ff; color:#111; border:1px solid #d6d9e6; }
+    .choiceBtn.correct { background:#dcfce7; border-color:#86efac; }
+    .choiceBtn.wrong { background:#fee2e2; border-color:#fca5a5; }
+    .progress { display:flex; gap:8px; flex-wrap:wrap; }
+    .dot { width:10px; height:10px; border-radius:999px; background:#d7dbea; }
+    .dot.on { background:#2b59ff; }
+    .stats { display:flex; gap:10px; flex-wrap:wrap; }
+    .stat { background:#f3f4f6; padding:8px 10px; border-radius: 12px; }
+    .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background:#f3f4f6; padding:2px 6px; border-radius:8px; }
+    .toast { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background:#fff7ed; border:1px solid #fed7aa; display:none; }
+    .toast.show { display:block; }
+    .footer { margin-top: 12px; font-size: 12px; opacity:.65; line-height:1.5; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="row">
+        <div class="card" style="padding:12px 14px;">
+          <h1>宥寬背單字小遊戲</h1>
+          <div class="hint">三種模式：翻卡 / 四選一 / 拼字（可語音）</div>
+        </div>
+        <div class="pill">
+          <span>模式</span>
+          <select id="mode">
+            <option value="flash">翻卡</option>
+            <option value="quiz">四選一</option>
+            <option value="type">拼字 / 聽寫</option>
+          </select>
+        </div>
+        <div class="pill">
+          <span>語音</span>
+          <select id="voiceLang">
+            <option value="en-US">英文(美)</option>
+            <option value="en-GB">英文(英)</option>
+          </select>
+          <button class="secondary" id="speakBtn" title="朗讀單字">🔊 朗讀</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">題數：<span id="count">0</span>/<span id="total">0</span></div>
+        <div class="stat">連對：<span id="streak">0</span></div>
+        <div class="stat">得分：<span id="score">0</span></div>
+        <button class="secondary" id="resetBtn">重來</button>
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card" id="gameCard">
+      <div class="progress" id="progress"></div>
+      <div style="height:12px"></div>
+
+      <div class="center">
+        <div class="big" id="word">—</div>
+        <div class="sub" id="meaning">（點「顯示意思」或作答）</div>
+        <div style="height:10px"></div>
+        <div class="hint" id="hint"></div>
+      </div>
+
+      <div id="flashControls" style="margin-top:16px;">
+        <div class="row" style="justify-content:center;">
+          <button class="secondary" id="showMeaningBtn">👀 顯示意思</button>
+          <button class="secondary" id="hideMeaningBtn">🙈 隱藏意思</button>
+        </div>
+        <div style="height:10px"></div>
+        <div class="row" style="justify-content:center;">
+          <button class="bad" id="againBtn">我還不熟</button>
+          <button class="good" id="goodBtn">我會了</button>
+          <button class="secondary" id="nextBtn">下一個</button>
+        </div>
+      </div>
+
+      <div id="quizControls" style="margin-top:16px; display:none;">
+        <div class="hint center">選出正確的中文意思：</div>
+        <div class="choices" id="choices"></div>
+        <div class="toast" id="toast"></div>
+        <div style="height:10px"></div>
+        <div class="row" style="justify-content:center;">
+          <button class="secondary" id="skipQuizBtn">跳過</button>
+          <button class="secondary" id="nextQuizBtn">下一題</button>
+        </div>
+      </div>
+
+      <div id="typeControls" style="margin-top:16px; display:none;">
+        <div class="hint center">看中文，拼出英文（不分大小寫）。想挑戰就先按 🔊 聽寫。</div>
+        <div style="height:10px"></div>
+        <div class="row" style="justify-content:center;">
+          <input id="typeInput" placeholder="在這裡輸入英文單字…" autocomplete="off" autocapitalize="none" spellcheck="false" style="width:min(520px, 100%);" />
+          <button id="checkTypeBtn">檢查</button>
+        </div>
+        <div class="toast" id="typeToast"></div>
+        <div style="height:10px"></div>
+        <div class="row" style="justify-content:center;">
+          <button class="secondary" id="revealBtn">顯示答案</button>
+          <button class="secondary" id="nextTypeBtn">下一題</button>
+        </div>
+        <div class="footer center">
+          小技巧：如果打不出來，可以先輸入第一個字母，再慢慢補齊。<br/>
+          也可以用 <span class="kbd">Enter</span> 快速檢查。
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      ✅ 內容可自行增減：在程式最下面的 <span class="kbd">VOCAB</span> 清單修改即可。<br/>
+      ✅ 會記錄在本機（localStorage），下次開還會保留熟悉度與分數。
+    </div>
+  </div>
+
+<script>
+/** ===== 單字庫（依照你照片）===== */
+const VOCAB = [
+  { w:"early",   zh:"早的；提早" },
+  { w:"earth",   zh:"地球；土地" },
+  { w:"search",  zh:"搜尋；尋找" },
+  { w:"service", zh:"服務" },
+  { w:"wonder",  zh:"想知道；驚奇" },
+  { w:"surface", zh:"表面" },
+  { w:"curly",   zh:"捲捲的" },
+  { w:"shirt",   zh:"襯衫" },
+  { w:"thirty",  zh:"三十" },
+  { w:"doctor",  zh:"醫生" },
+  { w:"sailor",  zh:"水手" },
+  { w:"shower",  zh:"淋浴；淋浴間" },
+  { w:"bakery",  zh:"麵包店" },
+  { w:"another", zh:"另一個；再一個" },
+  { w:"barber",  zh:"理髮師" },
+  { w:"collar",  zh:"衣領" },
+  { w:"worse",   zh:"更糟的" },
+  { w:"world",   zh:"世界" },
+];
+
+/** ===== 簡單的「熟悉度」+ 加權抽題（越不熟越常出）===== */
+const STORE_KEY = "yukuan_vocab_game_v1";
+const state = loadState() ?? {
+  score: 0,
+  streak: 0,
+  seen: 0,
+  mastery: Object.fromEntries(VOCAB.map(v => [v.w, 0])) // 0~5
+};
+
+const el = (id)=>document.getElementById(id);
+const modeEl = el("mode");
+const wordEl = el("word");
+const meaningEl = el("meaning");
+const hintEl = el("hint");
+const countEl = el("count");
+const totalEl = el("total");
+const streakEl = el("streak");
+const scoreEl = el("score");
+const progressEl = el("progress");
+
+const flashControls = el("flashControls");
+const quizControls = el("quizControls");
+const typeControls = el("typeControls");
+
+const showMeaningBtn = el("showMeaningBtn");
+const hideMeaningBtn = el("hideMeaningBtn");
+const againBtn = el("againBtn");
+const goodBtn = el("goodBtn");
+const nextBtn = el("nextBtn");
+
+const choicesEl = el("choices");
+const toast = el("toast");
+const skipQuizBtn = el("skipQuizBtn");
+const nextQuizBtn = el("nextQuizBtn");
+
+const typeInput = el("typeInput");
+const checkTypeBtn = el("checkTypeBtn");
+const typeToast = el("typeToast");
+const revealBtn = el("revealBtn");
+const nextTypeBtn = el("nextTypeBtn");
+
+const speakBtn = el("speakBtn");
+const voiceLangEl = el("voiceLang");
+const resetBtn = el("resetBtn");
+
+totalEl.textContent = String(VOCAB.length);
+
+let current = null;
+let lastPicked = null;
+let revealed = false;
+let locked = false;
+
+function loadState(){
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function saveState(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+}
+
+function shuffle(arr){
+  const a = arr.slice();
+  for (let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function pickNext(){
+  // 權重：mastery越低權重越高；避免連續同一個
+  const weights = VOCAB.map(v=>{
+    const m = clamp(state.mastery[v.w] ?? 0, 0, 5);
+    const base = 6 - m; // 6..1
+    const penalty = (lastPicked === v.w) ? 0.2 : 1;
+    return base * penalty;
+  });
+  const sum = weights.reduce((a,b)=>a+b,0);
+  let r = Math.random()*sum;
+  for (let i=0;i<VOCAB.length;i++){
+    r -= weights[i];
+    if (r <= 0){
+      lastPicked = VOCAB[i].w;
+      return VOCAB[i];
+    }
+  }
+  return VOCAB[0];
+}
+
+function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+
+function setModeUI(){
+  const m = modeEl.value;
+  flashControls.style.display = (m==="flash") ? "" : "none";
+  quizControls.style.display = (m==="quiz") ? "" : "none";
+  typeControls.style.display = (m==="type") ? "" : "none";
+  nextRound();
+}
+
+function updateStats(){
+  countEl.textContent = String(state.seen);
+  streakEl.textContent = String(state.streak);
+  scoreEl.textContent = String(state.score);
+  saveState();
+}
+
+function renderProgress(){
+  progressEl.innerHTML = "";
+  const maxDots = 18; // 固定顯示
+  for (let i=0;i<maxDots;i++){
+    const d = document.createElement("div");
+    d.className = "dot" + (i < (state.seen % maxDots) ? " on" : "");
+    progressEl.appendChild(d);
+  }
+}
+
+function showCard(v){
+  current = v;
+  revealed = false;
+  locked = false;
+  wordEl.textContent = v.w;
+  meaningEl.textContent = "（點「顯示意思」或作答）";
+  hintEl.textContent = "";
+  toast.className = "toast";
+  toast.textContent = "";
+  typeToast.className = "toast";
+  typeToast.textContent = "";
+  typeInput.value = "";
+}
+
+function nextRound(){
+  state.seen += 1;
+  renderProgress();
+  updateStats();
+
+  const v = pickNext();
+  showCard(v);
+
+  const m = modeEl.value;
+  if (m==="quiz") setupQuiz();
+  if (m==="type") setupType();
+}
+
+function speakWord(text){
+  try {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voiceLangEl.value || "en-US";
+    u.rate = 0.95;
+    u.pitch = 1.0;
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
+function markGood(){
+  const w = current.w;
+  state.mastery[w] = clamp((state.mastery[w] ?? 0) + 1, 0, 5);
+  state.score += 2;
+  state.streak += 1;
+  updateStats();
+}
+
+function markAgain(){
+  const w = current.w;
+  state.mastery[w] = clamp((state.mastery[w] ?? 0) - 1, 0, 5);
+  state.score = Math.max(0, state.score - 1);
+  state.streak = 0;
+  updateStats();
+}
+
+/** ===== 翻卡模式 ===== */
+showMeaningBtn.addEventListener("click", ()=>{
+  revealed = true;
+  meaningEl.textContent = "中文：" + current.zh;
+  hintEl.textContent = "可以按 🔊 朗讀再聽一次～";
+});
+hideMeaningBtn.addEventListener("click", ()=>{
+  revealed = false;
+  meaningEl.textContent = "（點「顯示意思」或作答）";
+  hintEl.textContent = "";
+});
+againBtn.addEventListener("click", ()=>{ markAgain(); nextRound(); });
+goodBtn.addEventListener("click", ()=>{ markGood(); nextRound(); });
+nextBtn.addEventListener("click", ()=>{ nextRound(); });
+
+/** ===== 四選一模式 ===== */
+function setupQuiz(){
+  meaningEl.textContent = "（請選正確中文意思）";
+  hintEl.textContent = "提示：先按 🔊 朗讀，再看選項。";
+  toast.className = "toast";
+  toast.textContent = "";
+  locked = false;
+
+  const correct = current.zh;
+  const others = shuffle(VOCAB.filter(v => v.w !== current.w)).slice(0,3).map(v=>v.zh);
+  const options = shuffle([correct, ...others]);
+
+  choicesEl.innerHTML = "";
+  options.forEach(opt=>{
+    const b = document.createElement("button");
+    b.className = "choiceBtn";
+    b.textContent = opt;
+    b.addEventListener("click", ()=>{
+      if (locked) return;
+      locked = true;
+
+      const buttons = [...choicesEl.querySelectorAll("button")];
+      buttons.forEach(btn=>{
+        if (btn.textContent === correct) btn.classList.add("correct");
+      });
+
+      if (opt === correct){
+        b.classList.add("correct");
+        toast.textContent = "✅ 答對了！";
+        toast.className = "toast show";
+        markGood();
+      } else {
+        b.classList.add("wrong");
+        toast.textContent = "❌ 再想想～ 正確是：「" + correct + "」";
+        toast.className = "toast show";
+        markAgain();
+      }
+
+      meaningEl.textContent = "中文：" + current.zh;
+    });
+    choicesEl.appendChild(b);
+  });
+}
+skipQuizBtn.addEventListener("click", ()=>{ markAgain(); nextRound(); });
+nextQuizBtn.addEventListener("click", ()=>{ nextRound(); });
+
+/** ===== 拼字 / 聽寫模式 ===== */
+function setupType(){
+  meaningEl.textContent = "中文：" + current.zh;
+  hintEl.textContent = "挑戰：不看英文，用中文把英文拼出來。";
+  typeInput.focus();
+  locked = false;
+}
+function normalize(s){ return (s||"").trim().toLowerCase(); }
+
+function showTypeToast(msg, ok){
+  typeToast.textContent = msg;
+  typeToast.className = "toast show";
+  typeToast.style.borderColor = ok ? "#86efac" : "#fca5a5";
+  typeToast.style.background = ok ? "#dcfce7" : "#fee2e2";
+}
+
+checkTypeBtn.addEventListener("click", ()=>{
+  if (locked) return;
+  const ans = normalize(current.w);
+  const got = normalize(typeInput.value);
+  if (!got) {
+    showTypeToast("先輸入看看～", false);
+    return;
+  }
+  if (got === ans){
+    locked = true;
+    showTypeToast("✅ 正確！就是 " + current.w, true);
+    markGood();
+  } else {
+    showTypeToast("❌ 差一點～ 正確是 " + current.w, false);
+    markAgain();
+  }
+});
+
+typeInput.addEventListener("keydown", (e)=>{
+  if (e.key === "Enter") checkTypeBtn.click();
+});
+
+revealBtn.addEventListener("click", ()=>{
+  showTypeToast("答案：" + current.w, true);
+  meaningEl.textContent = "中文：" + current.zh;
+});
+
+nextTypeBtn.addEventListener("click", ()=>{ nextRound(); });
+
+/** ===== 語音/重置/模式 ===== */
+speakBtn.addEventListener("click", ()=> speakWord(current?.w || ""));
+modeEl.addEventListener("change", setModeUI);
+
+resetBtn.addEventListener("click", ()=>{
+  if (!confirm("要重來嗎？（會清除分數/熟悉度）")) return;
+  state.score = 0;
+  state.streak = 0;
+  state.seen = 0;
+  state.mastery = Object.fromEntries(VOCAB.map(v => [v.w, 0]));
+  saveState();
+  renderProgress();
+  updateStats();
+  nextRound();
+});
+
+/** ===== 開始 ===== */
+renderProgress();
+updateStats();
+setModeUI();
+</script>
+</body>
+</html>
